@@ -14,6 +14,7 @@ import (
 
 	"github.com/appsec-incident-lab/findings-api/internal/config"
 	"github.com/appsec-incident-lab/findings-api/internal/messaging"
+	"github.com/appsec-incident-lab/findings-api/internal/middleware"
 	"github.com/appsec-incident-lab/findings-api/internal/repository"
 	"github.com/appsec-incident-lab/findings-api/internal/service"
 	"github.com/appsec-incident-lab/findings-api/internal/telemetry"
@@ -115,13 +116,18 @@ func run() error {
 	}()
 
 	// HTTP server.
+	rateLimiter := middleware.NewRateLimiter(10, 20) // 10 rps, burst 20
+	circuitBreaker := middleware.NewCircuitBreaker(5, 3, 30*time.Second) // trip after 5 failures, close after 3 successes, 30s timeout
+
 	api := &httpapi.API{
-		Service: svc,
-		Mongo:   mc,
-		Redis:   rdb,
-		Rabbit:  rabbit,
-		Log:     log,
-		Metrics: telemetry.NewMetrics(cfg.ServiceName),
+		Service:        svc,
+		Mongo:          mc,
+		Redis:          rdb,
+		Rabbit:         rabbit,
+		Log:            log,
+		Metrics:        telemetry.NewMetrics(cfg.ServiceName),
+		RateLimiter:    rateLimiter,
+		CircuitBreaker: circuitBreaker,
 	}
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,

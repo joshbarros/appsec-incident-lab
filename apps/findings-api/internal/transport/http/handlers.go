@@ -25,12 +25,14 @@ import (
 
 // API is the dependency container for HTTP handlers.
 type API struct {
-	Service *service.FindingService
-	Mongo   *mongo.Client
-	Redis   *redis.Client
-	Rabbit  *messaging.RabbitConn
-	Log     *slog.Logger
-	Metrics *telemetry.Metrics
+	Service         *service.FindingService
+	Mongo           *mongo.Client
+	Redis           *redis.Client
+	Rabbit          *messaging.RabbitConn
+	Log             *slog.Logger
+	Metrics         *telemetry.Metrics
+	RateLimiter     *middleware.RateLimiter
+	CircuitBreaker  *middleware.CircuitBreaker
 }
 
 // Router returns a fully configured chi router.
@@ -48,8 +50,14 @@ func (a *API) Router() http.Handler {
 	r.Handle("/metrics", promhttp.Handler())
 	r.Get("/docs/openapi.yml", a.openAPISpecHandler)
 
-	// Authenticated routes.
+	// Authenticated routes with rate limiting and circuit breaker.
 	r.Route("/api/v1", func(r chi.Router) {
+		if a.RateLimiter != nil {
+			r.Use(a.RateLimiter.Limit)
+		}
+		if a.CircuitBreaker != nil {
+			r.Use(a.CircuitBreaker.Wrap)
+		}
 		// In Phase 5 we wire JWT; for now use X-API-Key + X-Tenant-Id.
 		// AuthConfig holds both modes so we can layer them in.
 		r.Use(middleware.Auth(middleware.AuthConfig{
