@@ -1,0 +1,48 @@
+# Prometheus configuration — scrapes application + infrastructure metrics.
+
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+  external_labels:
+    monitor: "appsec-incident-lab"
+    environment: "local"
+
+# Load alerting rules.
+rule_files:
+  - "/etc/prometheus/alerts.yml"
+
+# Scrape config.
+scrape_configs:
+  # --- Prometheus self ---
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+        labels: { service: "prometheus" }
+
+  # --- OpenTelemetry Collector (pull-based metrics exporter) ---
+  - job_name: otel-collector
+    static_configs:
+      - targets: ["otel-collector:8889"]
+        labels: { service: "otel-collector" }
+
+  # --- RabbitMQ (exposes /metrics on management plugin) ---
+  # Disabled by default; managed infra does not always expose metrics in dev.
+  # Enable by setting RABBITMQ_METRICS_ENABLED=true in compose.
+  - job_name: rabbitmq
+    static_configs:
+      - targets: ["rabbitmq:15692"]
+        labels: { service: "rabbitmq" }
+
+  # --- Application services (added in Phase 3 / Phase 4) ---
+  - job_name: findings-api
+    static_configs:
+      - targets: ["findings-api:8080"]
+        labels: { service: "findings-api", language: "go" }
+  - job_name: enrichment-worker
+    static_configs:
+      - targets: ["enrichment-worker:8081"]
+        labels: { service: "enrichment-worker", language: "python" }
+  - job_name: nginx
+    static_configs:
+      - targets: ["nginx-exporter:9113"]
+        labels: { service: "nginx" }

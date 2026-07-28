@@ -45,9 +45,14 @@ up: env-check ## Build images and start the full stack
 	@bash scripts/wait-for-services.sh
 
 .PHONY: up-infra
-up-infra: env-check ## Start only the infrastructure layer (Phase 2)
-	$(COMPOSE) up -d --build mongodb redis rabbitmq prometheus grafana tempo otel-collector nginx
+up-infra: env-check ## Start only the infrastructure layer (Phase 2 — no nginx)
+	$(COMPOSE) up -d --build mongodb redis rabbitmq prometheus grafana tempo otel-collector
 	@bash scripts/wait-for-services.sh infra
+
+.PHONY: up-nginx
+up-nginx: env-check ## Start nginx (requires findings-api + dashboard upstreams)
+	$(COMPOSE) up -d --build nginx
+	@bash scripts/wait-for-services.sh nginx
 
 .PHONY: down
 down: ## Stop and remove containers (preserve volumes)

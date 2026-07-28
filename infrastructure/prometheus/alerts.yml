@@ -1,0 +1,64 @@
+# Alerting rules — firing thresholds are tuned for the local lab.
+# In production these would be reviewed and tuned per environment.
+
+groups:
+  - name: appsec-platform
+    interval: 15s
+    rules:
+      - alert: ApiUnavailable
+        expr: up{job="findings-api"} == 0
+        for: 1m
+        labels: { severity: critical, team: appsec }
+        annotations:
+          summary: "findings-api is down"
+          description: "findings-api has been unreachable for 1 minute."
+
+      - alert: ApiHighErrorRate
+        expr: |
+          sum(rate(http_requests_total{job="findings-api", status=~"5.."}[5m]))
+          /
+          sum(rate(http_requests_total{job="findings-api"}[5m]))
+          > 0.05
+        for: 5m
+        labels: { severity: warning, team: appsec }
+        annotations:
+          summary: "findings-api 5xx rate > 5% for 5 minutes"
+
+      - alert: ApiHighLatency
+        expr: |
+          histogram_quantile(0.95,
+            sum by (le) (rate(http_request_duration_seconds_bucket{job="findings-api"}[5m]))
+          ) > 1.0
+        for: 5m
+        labels: { severity: warning, team: appsec }
+        annotations:
+          summary: "findings-api p95 latency > 1s"
+
+      - alert: RabbitMQQueueGrowing
+        expr: |
+          sum(rabbitmq_queue_messages_ready{queue="findings.enrichment.v1"}) > 1000
+        for: 5m
+        labels: { severity: warning, team: appsec }
+        annotations:
+          summary: "findings.enrichment.v1 queue depth > 1000 for 5 minutes"
+
+      - alert: NoActiveWorkerConsumer
+        expr: rabbitmq_queue_consumers{queue="findings.enrichment.v1"} == 0
+        for: 2m
+        labels: { severity: critical, team: appsec }
+        annotations:
+          summary: "No consumer attached to findings.enrichment.v1"
+
+      - alert: DLQNotEmpty
+        expr: rabbitmq_queue_messages{queue="findings.enrichment.dlq.v1"} > 0
+        for: 1m
+        labels: { severity: warning, team: appsec }
+        annotations:
+          summary: "DLQ has messages — investigate poison handling"
+
+      - alert: OTelCollectorDown
+        expr: up{job="otel-collector"} == 0
+        for: 2m
+        labels: { severity: critical, team: appsec }
+        annotations:
+          summary: "OTel Collector is unreachable"

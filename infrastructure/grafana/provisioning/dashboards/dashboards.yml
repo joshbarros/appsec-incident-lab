@@ -1,0 +1,15 @@
+# Grafana dashboard provisioning — points Grafana at the dashboards/ directory.
+
+apiVersion: 1
+
+providers:
+  - name: "appsec-platform"
+    orgId: 1
+    folder: "AppSec"
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

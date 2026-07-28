@@ -1,0 +1,123 @@
+{
+  "rabbit_version": "3.13.0",
+  "users": [
+    {
+      "name": "appsec",
+      "password": "appsec_dev_only",
+      "tags": ["administrator"]
+    }
+  ],
+  "vhosts": [{ "name": "/" }],
+  "permissions": [
+    {
+      "user": "appsec",
+      "vhost": "/",
+      "configure": ".*",
+      "write": ".*",
+      "read": ".*"
+    }
+  ],
+  "policies": [
+    {
+      "vhost": "/",
+      "name": "appsec-dlx-policy",
+      "pattern": "^findings\\..*\\.v1$",
+      "apply-to": "queues",
+      "definition": {
+        "dead-letter-exchange": "appsec.dlx",
+        "dead-letter-routing-key": "dlq"
+      },
+      "priority": 0
+    }
+  ],
+  "exchanges": [
+    {
+      "name": "appsec.findings",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    },
+    {
+      "name": "appsec.dlx",
+      "vhost": "/",
+      "type": "topic",
+      "durable": true,
+      "auto_delete": false,
+      "internal": false,
+      "arguments": {}
+    }
+  ],
+  "queues": [
+    {
+      "name": "findings.enrichment.v1",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "findings.enrichment.retry.5s.v1",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": { "x-message-ttl": 5000 }
+    },
+    {
+      "name": "findings.enrichment.retry.30s.v1",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": { "x-message-ttl": 30000 }
+    },
+    {
+      "name": "findings.enrichment.retry.2m.v1",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": { "x-message-ttl": 120000 }
+    },
+    {
+      "name": "findings.enrichment.dlq.v1",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    },
+    {
+      "name": "findings.processed.v1",
+      "vhost": "/",
+      "durable": true,
+      "auto_delete": false,
+      "arguments": {}
+    }
+  ],
+  "bindings": [
+    {
+      "source": "appsec.findings",
+      "vhost": "/",
+      "destination": "findings.enrichment.v1",
+      "destination_type": "queue",
+      "routing_key": "finding.created.v1",
+      "arguments": {}
+    },
+    {
+      "source": "appsec.findings",
+      "vhost": "/",
+      "destination": "findings.processed.v1",
+      "destination_type": "queue",
+      "routing_key": "finding.processed.v1",
+      "arguments": {}
+    },
+    {
+      "source": "appsec.dlx",
+      "vhost": "/",
+      "destination": "findings.enrichment.dlq.v1",
+      "destination_type": "queue",
+      "routing_key": "dlq",
+      "arguments": {}
+    }
+  ]
+}
