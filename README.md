@@ -6,11 +6,11 @@ A production-style incident-response and observability playground that simulates
 
 | Component | Technology | Purpose |
 |-----------|-----------|---------|
-| **findings-api** | Go 1.26 + chi/v5 + mongo-driver/v2 | Authoritative ingestion service for security findings |
+| **findings-api** | Go 1.26 + chi/v5 + mongo-driver/v2 | Authoritative ingestion service with idempotency, rate limiting, circuit breaker |
 | **enrichment-worker** | Python 3.13 + FastAPI + motor + aio-pika | Async enrichment, priority scoring, retry/DLQ |
-| **dashboard** | Next.js 15 + Tailwind + Recharts | Operational UI for findings, metrics, incident scenarios |
-| **infrastructure** | Docker Compose | MongoDB, Redis, RabbitMQ, Prometheus, Grafana, Tempo, OTel Collector, Nginx |
-| **observability** | OpenTelemetry + Prometheus + Grafana + Tempo | Distributed tracing, metrics, dashboards |
+| **dashboard** | Next.js 15 + Tailwind + Recharts | Operational UI with real-time SSE, analytics, audit logs |
+| **infrastructure** | Docker Compose | 14 services: MongoDB, Redis, RabbitMQ, Prometheus, Grafana, Tempo, Loki, Alertmanager, Promtail, OTel Collector, Nginx |
+| **observability** | OpenTelemetry + Prometheus + Grafana + Tempo + Loki + Alertmanager | Distributed tracing, metrics, logs, alerting |
 | **incident scripts** | Bash | Reproducible failure scenarios |
 | **chaos engineering** | Bash + Docker | Resilience validation experiments |
 | **CI/CD** | GitHub Actions | Lint, test, build, security scan, deploy |
@@ -25,7 +25,9 @@ make bootstrap       # copy .env.example -> .env and prepare local config
 make up              # build + start the entire stack
 make ps              # show running services
 make logs            # tail logs from all services
+make seed            # populate MongoDB with realistic findings
 make smoke           # run the end-to-end smoke test
+make integration-test # run comprehensive integration test
 make demo            # full 7-10 minute demo
 make chaos           # run chaos engineering experiments
 ```
@@ -40,6 +42,8 @@ After `make up`, open:
 | Prometheus | http://localhost:9091 | — |
 | Grafana | http://localhost:3001 | `admin` / `admin` |
 | Tempo | http://localhost:3200 | — |
+| Loki | http://localhost:3100 | — |
+| Alertmanager | http://localhost:9093 | — |
 
 ## Architecture
 
@@ -60,6 +64,18 @@ After `make up`, open:
                                                   │ enrichment-worker │
                                                   │     :8082         │
                                                   └───────────────────┘
+
+┌─────────────────────────────────────────────────────────────────────┐
+│                         Observability Stack                         │
+│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────┐ │
+│  │Prometheus│  │  Grafana │  │  Tempo   │  │   Loki   │  │Alertmgr│ │
+│  │  :9091   │  │  :3001   │  │  :3200   │  │  :3100   │  │ :9093  │ │
+│  └──────────┘  └──────────┘  └──────────┘  └──────────┘  └────────┘ │
+│  ┌──────────┐  ┌──────────┐                                         │
+│  │ Promtail │  │ OTel Coll│                                         │
+│  │  (agent) │  │  :4318   │                                         │
+│  └──────────┘  └──────────┘                                         │
+└─────────────────────────────────────────────────────────────────────┘
 ```
 
 ## Project Structure
@@ -71,8 +87,11 @@ appsec-incident-lab/
 │   ├── enrichment-worker/     # Python worker (FastAPI, motor, aio-pika)
 │   └── dashboard/             # Next.js dashboard (Tailwind, Recharts)
 ├── infrastructure/
-│   ├── docker-compose.yml     # 10-service local stack
+│   ├── docker-compose.yml     # 14-service local stack
 │   ├── prometheus.yml         # Prometheus scrape config
+│   ├── alertmanager/          # Alertmanager routing config
+│   ├── loki/                  # Loki log aggregation config
+│   ├── promtail/              # Promtail log scraping config
 │   ├── grafana/               # Dashboards + datasources provisioning
 │   ├── tempo.yml              # Tempo tracing config
 │   └── otel-collector.yml     # OTel Collector pipelines
@@ -81,6 +100,8 @@ appsec-incident-lab/
 ├── scripts/
 │   ├── wait-for-services.sh   # Health check waiter
 │   ├── smoke-test.sh          # End-to-end smoke test
+│   ├── integration-test.sh    # Comprehensive integration test
+│   ├── seed-findings.py       # Realistic security findings seeder
 │   ├── demo.sh                # 7-10 minute demo script
 │   ├── duplicate-request.sh   # Incident: duplicate requests
 │   ├── poison-message.sh      # Incident: poison messages
@@ -125,12 +146,33 @@ appsec-incident-lab/
 | 16 | Terraform AWS ECS deployment | `426172a` |
 | 17 | Chaos engineering + on-call runbook | `000f01c` |
 | 18 | Makefile enhancements | `72f51cf` |
+| 19 | README overhaul | `2a8ea71` |
+| 20 | Alertmanager + Loki observability stack | `63e1b3a` |
+| 21 | Database seeding with realistic findings | `32cf17d` |
+| 22 | API rate limiting + circuit breaker | `fa83fc1` |
+| 23 | Bulk operations + audit logging | `d8f1cfd` |
+| 24 | OpenAPI spec update for bulk + audit | `13f2908` |
+| 25 | Dashboard audit logs page | `de2136e` |
+| 26 | Real-time SSE streaming | `6991dd2` |
+| 27 | Advanced search + aggregation + CSV export | `14faf1f` |
+| 28 | Dashboard analytics page with charts | `c751f42` |
+| 29 | Webhook delivery with HMAC + retry | `7bd90b3` |
+| 30 | Comprehensive integration test | `6cbebe0` |
 
 ## Key Features
 
 - **Idempotency**: Redis-backed idempotency keys with 24h TTL + MongoDB conflict detection
 - **Retry + DLQ**: RabbitMQ TTL-based retry (3 attempts) + dead-letter queue
-- **Observability**: OpenTelemetry traces → Tempo, Prometheus metrics, Grafana dashboards
+- **Rate Limiting**: Per-IP token-bucket rate limiter (10 rps, burst 20)
+- **Circuit Breaker**: Count-based breaker with Closed/Open/Half-Open states
+- **Bulk Operations**: Batch create up to 100 findings, batch status updates
+- **Audit Logging**: Immutable compliance trail with before/after snapshots
+- **Advanced Search**: Full-text search across title/description with date range filters
+- **Aggregations**: Severity distribution, scanner breakdown, status trends, top CWEs
+- **CSV Export**: Export up to 10,000 findings with proper Content-Disposition
+- **Real-time SSE**: Live dashboard updates via Server-Sent Events
+- **Webhooks**: HMAC-SHA256 signed callbacks with exponential backoff retry
+- **Observability**: OpenTelemetry traces → Tempo, Prometheus metrics, Grafana dashboards, Loki logs, Alertmanager alerts
 - **Health Checks**: Liveness (`/health/live`) + readiness (`/health/ready`) with dependency checks
 - **Security**: JWT authentication, RBAC (admin/viewer), input validation, rate limiting
 - **Chaos Engineering**: 5 experiments validating Docker restart policies and degradation behavior
@@ -157,11 +199,15 @@ make help              # Show all targets
 make bootstrap         # Copy .env.example -> .env
 make up                # Start full stack
 make down              # Stop stack
+make ps                # Show running services
+make logs              # Tail logs from all services
+make seed              # Populate MongoDB with realistic findings
 make test              # Run all tests
 make test-go           # Go unit tests + race
 make test-python       # Python tests + linters
 make test-web          # Frontend lint + typecheck + build
 make smoke             # End-to-end smoke test
+make integration-test  # Comprehensive integration test
 make demo              # Full demo
 make chaos             # Chaos engineering
 make incident-duplicate   # Trigger duplicate request incident
