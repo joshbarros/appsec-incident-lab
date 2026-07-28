@@ -1,0 +1,42 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: appsec-config
+  namespace: appsec-incident-lab
+data:
+  APP_ENV: "staging"
+  LOG_LEVEL: "info"
+  MONGO_DATABASE: "appsec"
+  RMQ_EXCHANGE: "appsec.findings"
+  RMQ_QUEUE_MAIN: "findings.enrichment.v1"
+  RMQ_QUEUE_DLQ: "findings.enrichment.dlq.v1"
+  RMQ_QUEUE_PROCESSED: "findings.processed.v1"
+  RMQ_ROUTING_CREATED: "finding.created.v1"
+  RMQ_ROUTING_PROCESSED: "finding.processed.v1"
+  RMQ_ROUTING_FAILED: "finding.failed.v1"
+  JWT_ISSUER: "appsec-incident-lab"
+  JWT_AUDIENCE: "findings-api"
+  IDEMPOTENCY_TTL: "24h"
+  OUTBOX_POLL_EVERY: "1s"
+  OUTBOX_BATCH_SIZE: "50"
+  WORKER_PREFETCH: "8"
+  WORKER_MAX_RETRIES: "3"
+  WORKER_FAILURE_RATE: "0.0"
+  WORKER_PROCESSING_DELAY_MS: "0"
+  WORKER_FORCE_INVALID_SCHEMA: "false"
+  OTLP_INSECURE: "true"
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: appsec-secrets
+  namespace: appsec-incident-lab
+type: Opaque
+stringData:
+  # In production these are injected via external-secrets / Vault.
+  MONGO_URI: "mongodb://appsec:REPLACE_ME@mongodb:27017/appsec?authSource=admin"
+  REDIS_URI: "redis://:REPLACE_ME@redis:6379/0"
+  RABBIT_URI: "amqp://appsec:REPLACE_ME@rabbitmq:5672/"
+  API_KEY: "REPLACE_ME"
+  JWT_SECRET: "REPLACE_ME"
+  OTEL_EXPORTER_OTLP_ENDPOINT: "otel-collector:4317"
