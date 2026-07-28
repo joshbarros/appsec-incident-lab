@@ -13,6 +13,7 @@ import {
   AlertTriangle,
   Clock,
   FileText,
+  BarChart3,
 } from "lucide-react";
 import Link from "next/link";
 import { SSEClient } from "@/components/sse-client";
@@ -114,6 +115,13 @@ export default function DashboardPage() {
           </div>
           <div className="flex items-center gap-4">
             <SSEClient onFinding={handleNewFinding} />
+            <Link
+              href="/analytics"
+              className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-accent"
+            >
+              <BarChart3 className="h-4 w-4" />
+              Analytics
+            </Link>
             <Link
               href="/audit-logs"
               className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-accent"
