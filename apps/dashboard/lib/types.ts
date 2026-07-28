@@ -44,3 +44,20 @@ export interface DashboardStats {
   queued: number;
   failed: number;
 }
+
+export interface AuditLog {
+  id: string;
+  tenant_id: string;
+  action: string;
+  resource_type: string;
+  resource_id: string;
+  resource_ids?: string[];
+  actor_id: string;
+  actor_type: string;
+  before?: Record<string, any>;
+  after?: Record<string, any>;
+  correlation_id: string;
+  ip_address: string;
+  user_agent: string;
+  created_at: string;
+}

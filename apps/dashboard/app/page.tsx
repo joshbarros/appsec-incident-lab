@@ -12,7 +12,9 @@ import {
   Layers,
   AlertTriangle,
   Clock,
+  FileText,
 } from "lucide-react";
+import Link from "next/link";
 
 const severityColors: Record<string, string> = {
   critical: "#f87171",
@@ -103,6 +105,13 @@ export default function DashboardPage() {
             </span>
             <span className="text-xs text-muted-foreground">Live</span>
           </div>
+          <Link
+            href="/audit-logs"
+            className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-accent"
+          >
+            <FileText className="h-4 w-4" />
+            Audit Logs
+          </Link>
         </div>
       </header>
 
