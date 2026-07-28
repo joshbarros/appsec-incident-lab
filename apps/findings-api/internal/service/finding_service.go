@@ -375,6 +375,16 @@ func (s *FindingService) ListAuditLogs(ctx context.Context, f repository.AuditLi
 	return s.audit.List(ctx, f)
 }
 
+// SearchFindings performs full-text and range queries.
+func (s *FindingService) SearchFindings(ctx context.Context, f repository.SearchFilter) ([]domain.Finding, int64, error) {
+	return s.repo.Search(ctx, f)
+}
+
+// AggregateFindings runs aggregation pipelines for analytics.
+func (s *FindingService) AggregateFindings(ctx context.Context, tenantID string, fromDate, toDate *time.Time) (*repository.AggregationResult, error) {
+	return s.repo.Aggregate(ctx, tenantID, fromDate, toDate)
+}
+
 // ---------- Idempotency cache (Redis) ----------
 
 type idemRecord struct {

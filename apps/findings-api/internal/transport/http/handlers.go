@@ -68,6 +68,9 @@ func (a *API) Router() http.Handler {
 		}))
 		r.Post("/findings", a.createFinding)
 		r.Get("/findings", a.listFindings)
+		r.Get("/findings/search", a.searchFindings)
+		r.Get("/findings/aggregate", a.aggregateFindings)
+		r.Get("/findings/export", a.exportFindingsCSV)
 		r.Get("/findings/{id}", a.getFinding)
 		r.Patch("/findings/{id}/status", a.patchStatus)
 		r.Post("/findings/bulk", a.bulkCreateFindings)
@@ -357,6 +360,117 @@ func (a *API) listAuditLogs(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusOK, map[string]any{"items": out, "count": len(out)})
+}
+
+func (a *API) searchFindings(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	claims := middleware.ClaimsFrom(ctx)
+	q := r.URL.Query()
+
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	skip, _ := strconv.Atoi(q.Get("skip"))
+	if limit > 200 {
+		limit = 200
+	}
+
+	var fromDate, toDate *time.Time
+	if v := q.Get("from"); v != "" {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			fromDate = &t
+		}
+	}
+	if v := q.Get("to"); v != "" {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			toDate = &t
+		}
+	}
+
+	out, total, err := a.Service.SearchFindings(ctx, repository.SearchFilter{
+		TenantID: claims.TenantID,
+		Query:    q.Get("q"),
+		Severity: q.Get("severity"),
+		Status:   q.Get("status"),
+		Scanner:  q.Get("scanner"),
+		CWE:      q.Get("cwe"),
+		FromDate: fromDate,
+		ToDate:   toDate,
+		Limit:    int64(limit),
+		Skip:     int64(skip),
+	})
+	if err != nil {
+		writeProblem(w, http.StatusInternalServerError, "search failed", err.Error(), middleware.CorrelationFromCtx(ctx))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": out, "total": total, "count": len(out)})
+}
+
+func (a *API) aggregateFindings(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	claims := middleware.ClaimsFrom(ctx)
+	q := r.URL.Query()
+
+	var fromDate, toDate *time.Time
+	if v := q.Get("from"); v != "" {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			fromDate = &t
+		}
+	}
+	if v := q.Get("to"); v != "" {
+		if t, err := time.Parse(time.RFC3339, v); err == nil {
+			toDate = &t
+		}
+	}
+
+	result, err := a.Service.AggregateFindings(ctx, claims.TenantID, fromDate, toDate)
+	if err != nil {
+		writeProblem(w, http.StatusInternalServerError, "aggregation failed", err.Error(), middleware.CorrelationFromCtx(ctx))
+		return
+	}
+	writeJSON(w, http.StatusOK, result)
+}
+
+func (a *API) exportFindingsCSV(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	claims := middleware.ClaimsFrom(ctx)
+	q := r.URL.Query()
+
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	if limit > 10000 {
+		limit = 10000
+	}
+	if limit <= 0 {
+		limit = 1000
+	}
+
+	out, _, err := a.Service.SearchFindings(ctx, repository.SearchFilter{
+		TenantID: claims.TenantID,
+		Query:    q.Get("q"),
+		Severity: q.Get("severity"),
+		Status:   q.Get("status"),
+		Scanner:  q.Get("scanner"),
+		Limit:    int64(limit),
+	})
+	if err != nil {
+		writeProblem(w, http.StatusInternalServerError, "export failed", err.Error(), middleware.CorrelationFromCtx(ctx))
+		return
+	}
+
+	w.Header().Set("Content-Type", "text/csv")
+	w.Header().Set("Content-Disposition", "attachment; filename=findings.csv")
+	w.WriteHeader(http.StatusOK)
+
+	// CSV header.
+	w.Write([]byte("id,tenant_id,scanner,external_id,repository,application,environment,title,description,severity,cvss_score,cwe,file_path,line_number,status,priority_score,processing_status,created_at,updated_at\n"))
+
+	for _, f := range out {
+		line := fmt.Sprintf("%s,%s,%s,%s,%s,%s,%s,%q,%q,%s,%.1f,%s,%s,%d,%s,%d,%s,%s,%s\n",
+			f.ID, f.TenantID, f.Scanner, f.ExternalID, f.Repository, f.Application,
+			f.Environment, f.Title, f.Description, f.Severity, f.CVSSScore,
+			f.CWE, f.FilePath, f.LineNumber, f.Status, f.PriorityScore,
+			f.ProcessingStatus, f.CreatedAt.Format(time.RFC3339), f.UpdatedAt.Format(time.RFC3339),
+		)
+		w.Write([]byte(line))
+	}
 }
 
 // ---------- Admin scenarios (Phase 3 stub; expanded Phase 5) ----------
