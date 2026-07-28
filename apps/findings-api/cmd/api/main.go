@@ -121,12 +121,20 @@ func run() error {
 		}
 	}()
 
+	// Webhook repository and service.
+	webhookRepo, err := repository.NewWebhookRepo(mongoCtx, db)
+	if err != nil {
+		return err
+	}
+	webhookSvc := service.NewWebhookService(webhookRepo, log)
+
 	// HTTP server.
 	rateLimiter := middleware.NewRateLimiter(10, 20) // 10 rps, burst 20
 	circuitBreaker := middleware.NewCircuitBreaker(5, 3, 30*time.Second) // trip after 5 failures, close after 3 successes, 30s timeout
 
 	api := &httpapi.API{
 		Service:        svc,
+		WebhookService: webhookSvc,
 		Mongo:          mc,
 		Redis:          rdb,
 		Rabbit:         rabbit,

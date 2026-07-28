@@ -26,6 +26,7 @@ import (
 // API is the dependency container for HTTP handlers.
 type API struct {
 	Service         *service.FindingService
+	WebhookService  *service.WebhookService
 	Mongo           *mongo.Client
 	Redis           *redis.Client
 	Rabbit          *messaging.RabbitConn
@@ -76,6 +77,11 @@ func (a *API) Router() http.Handler {
 		r.Post("/findings/bulk", a.bulkCreateFindings)
 		r.Patch("/findings/bulk/status", a.bulkUpdateStatus)
 		r.Get("/audit-logs", a.listAuditLogs)
+		r.Post("/webhooks", a.createWebhook)
+		r.Get("/webhooks", a.listWebhooks)
+		r.Get("/webhooks/{id}", a.getWebhook)
+		r.Delete("/webhooks/{id}", a.deleteWebhook)
+		r.Get("/webhooks/{id}/deliveries", a.listWebhookDeliveries)
 		r.Post("/admin/scenarios/slow-processing", a.adminScenarioSlowProcessing)
 		r.Post("/admin/scenarios/processing-failure", a.adminScenarioProcessingFailure)
 	})
@@ -183,6 +189,11 @@ func (a *API) createFinding(w http.ResponseWriter, r *http.Request) {
 	// Broadcast to SSE clients.
 	if a.SSEHub != nil {
 		a.SSEHub.Broadcast(result.Finding)
+	}
+
+	// Deliver webhook events.
+	if a.WebhookService != nil {
+		_ = a.WebhookService.DeliverEvent(ctx, claims.TenantID, "finding.created", result.Finding)
 	}
 }
 
@@ -471,6 +482,88 @@ func (a *API) exportFindingsCSV(w http.ResponseWriter, r *http.Request) {
 		)
 		w.Write([]byte(line))
 	}
+}
+
+// ---------- Webhook handlers ----------
+
+func (a *API) createWebhook(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	claims := middleware.ClaimsFrom(ctx)
+	cid := middleware.CorrelationFromCtx(ctx)
+
+	var body struct {
+		URL    string   `json:"url"`
+		Secret string   `json:"secret"`
+		Events []string `json:"events"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeProblem(w, http.StatusBadRequest, "invalid JSON", err.Error(), cid)
+		return
+	}
+	if body.URL == "" || len(body.Events) == 0 {
+		writeProblem(w, http.StatusBadRequest, "missing fields", "url and events are required", cid)
+		return
+	}
+
+	webhook, err := a.WebhookService.CreateWebhook(ctx, claims.TenantID, body.URL, body.Secret, body.Events)
+	if err != nil {
+		writeProblem(w, http.StatusInternalServerError, "create webhook failed", err.Error(), cid)
+		return
+	}
+	writeJSON(w, http.StatusCreated, webhook)
+}
+
+func (a *API) listWebhooks(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	claims := middleware.ClaimsFrom(ctx)
+
+	webhooks, err := a.WebhookService.ListWebhooks(ctx, claims.TenantID)
+	if err != nil {
+		writeProblem(w, http.StatusInternalServerError, "list webhooks failed", err.Error(), middleware.CorrelationFromCtx(ctx))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": webhooks, "count": len(webhooks)})
+}
+
+func (a *API) getWebhook(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	claims := middleware.ClaimsFrom(ctx)
+	id := chi.URLParam(r, "id")
+
+	webhook, err := a.WebhookService.GetWebhook(ctx, claims.TenantID, id)
+	if err != nil {
+		writeProblem(w, http.StatusInternalServerError, "get webhook failed", err.Error(), middleware.CorrelationFromCtx(ctx))
+		return
+	}
+	if webhook == nil {
+		writeProblem(w, http.StatusNotFound, "not found", "webhook not found", middleware.CorrelationFromCtx(ctx))
+		return
+	}
+	writeJSON(w, http.StatusOK, webhook)
+}
+
+func (a *API) deleteWebhook(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	claims := middleware.ClaimsFrom(ctx)
+	id := chi.URLParam(r, "id")
+
+	if err := a.WebhookService.DeleteWebhook(ctx, claims.TenantID, id); err != nil {
+		writeProblem(w, http.StatusInternalServerError, "delete webhook failed", err.Error(), middleware.CorrelationFromCtx(ctx))
+		return
+	}
+	writeJSON(w, http.StatusNoContent, nil)
+}
+
+func (a *API) listWebhookDeliveries(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	id := chi.URLParam(r, "id")
+
+	deliveries, err := a.WebhookService.ListDeliveries(ctx, id, 50)
+	if err != nil {
+		writeProblem(w, http.StatusInternalServerError, "list deliveries failed", err.Error(), middleware.CorrelationFromCtx(ctx))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": deliveries, "count": len(deliveries)})
 }
 
 // ---------- Admin scenarios (Phase 3 stub; expanded Phase 5) ----------
