@@ -1,8 +1,26 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell, LineChart, Line } from "recharts";
-import { BarChart3, PieChart as PieIcon, TrendingUp, AlertCircle } from "lucide-react";
+import {
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  ResponsiveContainer,
+  PieChart,
+  Pie,
+  Cell,
+  LineChart,
+  Line,
+} from "recharts";
+import {
+  BarChart3,
+  PieChart as PieIcon,
+  TrendingUp,
+  AlertCircle,
+} from "lucide-react";
 
 interface AggregationData {
   severity_distribution: { severity: string; count: number }[];
@@ -11,7 +29,16 @@ interface AggregationData {
   top_cwes: { cwe: string; count: number }[];
 }
 
-const COLORS = ["#f87171", "#fb923c", "#facc15", "#60a5fa", "#94a3b8", "#a78bfa", "#34d399", "#f472b6"];
+const COLORS = [
+  "#f87171",
+  "#fb923c",
+  "#facc15",
+  "#60a5fa",
+  "#94a3b8",
+  "#a78bfa",
+  "#34d399",
+  "#f472b6",
+];
 
 export function AnalyticsDashboard() {
   const [data, setData] = useState<AggregationData | null>(null);
@@ -46,7 +73,9 @@ export function AnalyticsDashboard() {
     return (
       <div className="rounded-xl border border-destructive/20 bg-destructive/10 p-6 text-center">
         <AlertCircle className="mx-auto h-8 w-8 text-destructive" />
-        <p className="mt-3 text-sm font-medium text-destructive">Failed to load analytics</p>
+        <p className="mt-3 text-sm font-medium text-destructive">
+          Failed to load analytics
+        </p>
         <p className="mt-1 text-xs text-muted-foreground">{error}</p>
       </div>
     );
@@ -60,7 +89,9 @@ export function AnalyticsDashboard() {
       <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2">
           <PieIcon className="h-5 w-5 text-primary" />
-          <h3 className="text-sm font-semibold text-foreground">Severity Distribution</h3>
+          <h3 className="text-sm font-semibold text-foreground">
+            Severity Distribution
+          </h3>
         </div>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
@@ -76,7 +107,10 @@ export function AnalyticsDashboard() {
                 nameKey="severity"
               >
                 {data.severity_distribution.map((entry, index) => (
-                  <Cell key={`cell-${index}`} fill={COLORS[index % COLORS.length]} />
+                  <Cell
+                    key={`cell-${index}`}
+                    fill={COLORS[index % COLORS.length]}
+                  />
                 ))}
               </Pie>
               <Tooltip />
@@ -85,7 +119,10 @@ export function AnalyticsDashboard() {
         </div>
         <div className="mt-2 flex flex-wrap gap-3">
           {data.severity_distribution.map((entry, index) => (
-            <div key={entry.severity} className="flex items-center gap-1.5 text-xs">
+            <div
+              key={entry.severity}
+              className="flex items-center gap-1.5 text-xs"
+            >
               <span
                 className="h-2.5 w-2.5 rounded-full"
                 style={{ backgroundColor: COLORS[index % COLORS.length] }}
@@ -101,7 +138,9 @@ export function AnalyticsDashboard() {
       <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2">
           <BarChart3 className="h-5 w-5 text-primary" />
-          <h3 className="text-sm font-semibold text-foreground">Top Scanners</h3>
+          <h3 className="text-sm font-semibold text-foreground">
+            Top Scanners
+          </h3>
         </div>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
@@ -120,7 +159,9 @@ export function AnalyticsDashboard() {
       <div className="rounded-xl border border-border bg-card p-5 shadow-sm">
         <div className="mb-4 flex items-center gap-2">
           <TrendingUp className="h-5 w-5 text-primary" />
-          <h3 className="text-sm font-semibold text-foreground">Findings Over Time</h3>
+          <h3 className="text-sm font-semibold text-foreground">
+            Findings Over Time
+          </h3>
         </div>
         <div className="h-64">
           <ResponsiveContainer width="100%" height="100%">
@@ -129,7 +170,13 @@ export function AnalyticsDashboard() {
               <XAxis dataKey="date" tick={{ fontSize: 12 }} />
               <YAxis tick={{ fontSize: 12 }} />
               <Tooltip />
-              <Line type="monotone" dataKey="count" stroke="#34d399" strokeWidth={2} dot={{ r: 3 }} />
+              <Line
+                type="monotone"
+                dataKey="count"
+                stroke="#34d399"
+                strokeWidth={2}
+                dot={{ r: 3 }}
+              />
             </LineChart>
           </ResponsiveContainer>
         </div>
@@ -146,7 +193,12 @@ export function AnalyticsDashboard() {
             <BarChart data={data.top_cwes} layout="vertical">
               <CartesianGrid strokeDasharray="3 3" className="stroke-muted" />
               <XAxis type="number" tick={{ fontSize: 12 }} />
-              <YAxis dataKey="cwe" type="category" tick={{ fontSize: 11 }} width={120} />
+              <YAxis
+                dataKey="cwe"
+                type="category"
+                tick={{ fontSize: 11 }}
+                width={120}
+              />
               <Tooltip />
               <Bar dataKey="count" fill="#f472b6" radius={[0, 4, 4, 0]} />
             </BarChart>

@@ -117,7 +117,7 @@ appsec-incident-lab/
 │   ├── architecture.md        # System architecture
 │   ├── local-development.md   # Local dev guide
 │   ├── demo-script.md         # Demo narration
-│   ├── interview-prep.md      # System design Q&A
+│   ├── system-design.md       # System design Q&A
 │   ├── security-guide.md      # Security deep-dive
 │   ├── runbook.md             # On-call runbook
 │   ├── decisions/             # Architecture Decision Records
@@ -139,7 +139,7 @@ appsec-incident-lab/
 | 6 | Next.js dashboard (Tailwind, Recharts, proxy) | `28c9b52` |
 | 7 | Grafana dashboards (Prometheus + Tempo) | `9da9fd2` |
 | 8-9 | Incident scripts + smoke test | `aa6970f` |
-| 10 | Interview prep docs | `11f2db1` |
+| 10 | System design docs | `11f2db1` |
 | 11 | GitHub Actions CI/CD | `4f0b41d` |
 | 12 | Kubernetes manifests | `38813ed` |
 | 13-15 | OpenAPI, k6 load tests, security guide | `d9f92f0` |
@@ -186,7 +186,7 @@ appsec-incident-lab/
 | `docs/architecture.md` | System architecture, data flow, component interactions |
 | `docs/local-development.md` | Local setup, environment variables, common commands |
 | `docs/demo-script.md` | 7-10 minute demo narration with talking points |
-| `docs/interview-prep.md` | System design questions, security deep-dive, behavioral answers |
+| `docs/system-design.md` | System design questions, security deep-dive |
 | `docs/security-guide.md` | Security architecture, threat model, hardening checklist |
 | `docs/runbook.md` | On-call runbook with PagerDuty-style alerts and diagnosis playbooks |
 | `docs/decisions/` | Architecture Decision Records (ADRs) |
@@ -220,9 +220,9 @@ make tf-apply           # Terraform apply
 make k8s-apply          # Apply K8s manifests
 make load-test          # Run k6 load test
 make security-scan      # Trivy image scan
-make interview          # Open interview prep docs
+make system-design      # Open system design docs
 ```
 
 ## License
 
-MIT — for educational and interview-prep purposes.
+MIT — for educational purposes.

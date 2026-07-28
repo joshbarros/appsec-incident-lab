@@ -199,9 +199,9 @@ security-scan: ## Run Trivy security scan on Docker images
 	trivy image appsec-incident-lab-enrichment-worker:latest
 	trivy image appsec-incident-lab-dashboard:latest
 
-# ---------- Interview prep ----------
-.PHONY: interview
-interview: ## Open interview prep docs
-	@echo "See docs/interview-prep.md for system design questions"
+# ---------- System design ----------
+.PHONY: system-design
+system-design: ## Open system design docs
+	@echo "See docs/system-design.md for system design questions"
 	@echo "See docs/security-guide.md for security deep-dive"
 	@echo "See docs/runbook.md for on-call scenarios"

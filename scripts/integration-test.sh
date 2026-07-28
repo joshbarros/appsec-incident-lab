@@ -61,10 +61,10 @@ test_health() {
 test_create_finding() {
   info "Test 2: Create finding + idempotency"
   local body='{"tenant_id":"acme-corp","scanner":"snyk","external_id":"SNYK-TEST-001","repository":"test-repo","application":"test-app","environment":"dev","title":"Test XSS","description":"Test finding for integration","severity":"high","cvss_score":7.5}'
-  
+
   code1=$(api_post_json "/api/v1/findings" "$body")
   if [[ "$code1" == "202" ]]; then pass "Create finding (202)"; else fail "Create finding returned $code1"; fi
-  
+
   # Idempotent replay
   code2=$(api_post_json "/api/v1/findings" "$body")
   if [[ "$code2" == "200" ]]; then pass "Idempotent replay (200)"; else fail "Idempotent replay returned $code2"; fi
@@ -146,7 +146,7 @@ test_webhooks() {
   info "Test 8: Webhook CRUD"
   local body='{"url":"http://localhost:9999/webhook","secret":"test-secret","events":["finding.created"]}'
   local resp code webhook_id
-  
+
   resp=$(curl -s "${API_URL}/api/v1/webhooks" "${AUTH_HEADERS[@]}" -H "Content-Type: application/json" -d "$body")
   webhook_id=$(echo "$resp" | jq -r '.id // empty')
   if [[ -n "$webhook_id" && "$webhook_id" != "null" ]]; then
@@ -155,15 +155,15 @@ test_webhooks() {
     fail "Webhook creation failed"
     return
   fi
-  
+
   # List
   resp=$(api_get "/api/v1/webhooks")
   if echo "$resp" | jq -e '.items' >/dev/null 2>&1; then pass "List webhooks"; else fail "List webhooks"; fi
-  
+
   # Get
   resp=$(api_get "/api/v1/webhooks/${webhook_id}")
   if echo "$resp" | jq -e '.id' >/dev/null 2>&1; then pass "Get webhook"; else fail "Get webhook"; fi
-  
+
   # Delete
   code=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}/api/v1/webhooks/${webhook_id}" "${AUTH_HEADERS[@]}" -X DELETE)
   if [[ "$code" == "204" ]]; then pass "Delete webhook"; else fail "Delete webhook returned $code"; fi
@@ -236,7 +236,7 @@ main() {
   info "AppSec Incident Lab — Integration Test"
   info "========================================"
   echo ""
-  
+
   test_health
   test_create_finding
   test_list_findings
@@ -249,7 +249,7 @@ main() {
   test_rate_limiting
   test_openapi
   test_metrics
-  
+
   echo ""
   info "========================================"
   info "Integration test complete"

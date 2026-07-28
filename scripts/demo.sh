@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# demo.sh — Orchestrated 5-minute demo for interviews (Phase 10)
+# demo.sh — Orchestrated 5-minute demo (Phase 10)
 # Runs through dashboard, idempotency, worker, DLQ, observability.
 set -euo pipefail
 
@@ -90,6 +90,4 @@ echo ""
 info "========================================"
 info "Demo complete!"
 info "========================================"
-info "Cheat sheet:  docs/interview/cheat-sheet.md"
-info "Demo script:  docs/interview/demo-script.md"
-info "Pitch:        docs/interview/pitch.md"
+info "Demo script:  docs/demo-script.md"

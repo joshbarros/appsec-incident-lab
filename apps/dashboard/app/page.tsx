@@ -72,7 +72,10 @@ export default function DashboardPage() {
         ...prev,
         total: prev.total + 1,
         [finding.severity]: (prev as any)[finding.severity] + 1,
-        queued: finding.processing_status === "queued" ? prev.queued + 1 : prev.queued,
+        queued:
+          finding.processing_status === "queued"
+            ? prev.queued + 1
+            : prev.queued,
       };
     });
   };

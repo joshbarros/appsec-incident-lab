@@ -21,10 +21,7 @@ export async function GET() {
   // Stream the response through.
   const reader = res.body?.getReader();
   if (!reader) {
-    return NextResponse.json(
-      { error: "no body" },
-      { status: 500 },
-    );
+    return NextResponse.json({ error: "no body" }, { status: 500 });
   }
 
   const stream = new ReadableStream({
