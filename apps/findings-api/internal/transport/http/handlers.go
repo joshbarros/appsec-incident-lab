@@ -33,6 +33,7 @@ type API struct {
 	Metrics         *telemetry.Metrics
 	RateLimiter     *middleware.RateLimiter
 	CircuitBreaker  *middleware.CircuitBreaker
+	SSEHub          *middleware.SSEHub
 }
 
 // Router returns a fully configured chi router.
@@ -75,6 +76,11 @@ func (a *API) Router() http.Handler {
 		r.Post("/admin/scenarios/slow-processing", a.adminScenarioSlowProcessing)
 		r.Post("/admin/scenarios/processing-failure", a.adminScenarioProcessingFailure)
 	})
+
+	// SSE streaming endpoint — no auth for simplicity in the lab.
+	if a.SSEHub != nil {
+		r.Get("/api/v1/findings/stream", a.SSEHub.Handler(r).ServeHTTP)
+	}
 
 	return r
 }
@@ -170,6 +176,11 @@ func (a *API) createFinding(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	writeJSON(w, http.StatusAccepted, result.Finding)
+
+	// Broadcast to SSE clients.
+	if a.SSEHub != nil {
+		a.SSEHub.Broadcast(result.Finding)
+	}
 }
 
 func (a *API) listFindings(w http.ResponseWriter, r *http.Request) {

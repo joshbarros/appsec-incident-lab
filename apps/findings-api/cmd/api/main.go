@@ -134,6 +134,7 @@ func run() error {
 		Metrics:        telemetry.NewMetrics(cfg.ServiceName),
 		RateLimiter:    rateLimiter,
 		CircuitBreaker: circuitBreaker,
+		SSEHub:         middleware.NewSSEHub(log),
 	}
 	srv := &http.Server{
 		Addr:              cfg.HTTPAddr,

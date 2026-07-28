@@ -15,6 +15,7 @@ import {
   FileText,
 } from "lucide-react";
 import Link from "next/link";
+import { SSEClient } from "@/components/sse-client";
 
 const severityColors: Record<string, string> = {
   critical: "#f87171",
@@ -62,6 +63,19 @@ export default function DashboardPage() {
     load();
   }, []);
 
+  const handleNewFinding = (finding: Finding) => {
+    setFindings((prev) => [finding, ...prev]);
+    setStats((prev) => {
+      if (!prev) return prev;
+      return {
+        ...prev,
+        total: prev.total + 1,
+        [finding.severity]: (prev as any)[finding.severity] + 1,
+        queued: finding.processing_status === "queued" ? prev.queued + 1 : prev.queued,
+      };
+    });
+  };
+
   const severityData = stats
     ? [
         {
@@ -98,20 +112,16 @@ export default function DashboardPage() {
               </p>
             </div>
           </div>
-          <div className="flex items-center gap-2">
-            <span className="relative flex h-2.5 w-2.5">
-              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500"></span>
-            </span>
-            <span className="text-xs text-muted-foreground">Live</span>
+          <div className="flex items-center gap-4">
+            <SSEClient onFinding={handleNewFinding} />
+            <Link
+              href="/audit-logs"
+              className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-accent"
+            >
+              <FileText className="h-4 w-4" />
+              Audit Logs
+            </Link>
           </div>
-          <Link
-            href="/audit-logs"
-            className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm font-medium text-foreground hover:bg-accent"
-          >
-            <FileText className="h-4 w-4" />
-            Audit Logs
-          </Link>
         </div>
       </header>
 
