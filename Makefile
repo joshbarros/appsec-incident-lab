@@ -104,6 +104,10 @@ lint: ## Quick lint pass
 smoke: env-check ## Run end-to-end smoke test
 	@bash scripts/smoke-test.sh
 
+.PHONY: integration-test
+integration-test: env-check ## Run comprehensive integration test
+	@bash scripts/integration-test.sh
+
 # ---------- Demo & incident scenarios ----------
 .PHONY: demo
 demo: ## Run the 7-10 minute scripted demo
