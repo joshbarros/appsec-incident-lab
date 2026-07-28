@@ -42,10 +42,11 @@ func (a *API) Router() http.Handler {
 	r.Use(middleware.Logging(a.Log))
 	// OTel HTTP wrapping is done at the top-level handler (see main.go).
 
-	// Public health and metrics — no auth.
+	// Public health, metrics, and docs — no auth.
 	r.Get("/health/live", a.healthLive)
 	r.Get("/health/ready", a.healthReady)
 	r.Handle("/metrics", promhttp.Handler())
+	r.Get("/docs/openapi.yml", a.openAPISpecHandler)
 
 	// Authenticated routes.
 	r.Route("/api/v1", func(r chi.Router) {

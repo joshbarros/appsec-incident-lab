@@ -19,6 +19,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 FROM gcr.io/distroless/static-debian12:nonroot
 WORKDIR /app
 COPY --from=build /out/findings-api /app/findings-api
+COPY --from=build /src/docs/openapi.yml /app/docs/openapi.yml
 USER nonroot:nonroot
 EXPOSE 8080
 ENTRYPOINT ["/app/findings-api"]
