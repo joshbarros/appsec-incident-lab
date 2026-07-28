@@ -46,3 +46,21 @@ scrape_configs:
     static_configs:
       - targets: ["nginx-exporter:9113"]
         labels: { service: "nginx" }
+
+  # --- Alertmanager ---
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+        labels: { service: "alertmanager" }
+
+  # --- Loki ---
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+        labels: { service: "loki" }
+
+# Alertmanager integration — routes firing alerts to the alertmanager service.
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]

@@ -26,6 +26,8 @@ volumes:
   grafana_data:
   tempo_data:
   otel_collector_data:
+  alertmanager_data:
+  loki_data:
 
 services:
   # ---------------------------------------------------------------------------
@@ -199,6 +201,93 @@ services:
       start_period: 20s
     ports:
       - "${HOST_GRAFANA_PORT:-3001}:3000"
+
+  # ---------------------------------------------------------------------------
+  # Alerting + log aggregation (Phase 20)
+  # ---------------------------------------------------------------------------
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: appsec-alertmanager
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 128m
+    command:
+      - "--config.file=/etc/alertmanager/alertmanager.yml"
+      - "--storage.path=/alertmanager"
+      - "--web.external-url=http://localhost:9093"
+    volumes:
+      - ./infrastructure/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+      - alertmanager_data:/alertmanager
+    networks: [appsec]
+    depends_on:
+      prometheus: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O-", "http://localhost:9093/-/healthy"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    ports:
+      - "${HOST_ALERTMANAGER_PORT:-9093}:9093"
+
+  alertmanager-webhook:
+    build:
+      context: ./infrastructure/alertmanager-webhook
+      dockerfile: Dockerfile
+    image: appsec-incident-lab/alertmanager-webhook:0.1.0
+    container_name: appsec-alertmanager-webhook
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 128m
+    networks: [appsec]
+    depends_on:
+      alertmanager: { condition: service_started }
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O-", "http://localhost:5001/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  loki:
+    image: grafana/loki:3.2.0
+    container_name: appsec-loki
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 256m
+    command: ["-config.file=/etc/loki/local-config.yaml"]
+    volumes:
+      - ./infrastructure/loki/loki.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    networks: [appsec]
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:3100/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+    ports:
+      - "${HOST_LOKI_PORT:-3100}:3100"
+
+  promtail:
+    image: grafana/promtail:3.2.0
+    container_name: appsec-promtail
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 128m
+    command: ["-config.file=/etc/promtail/config.yml"]
+    volumes:
+      - ./infrastructure/promtail/promtail.yml:/etc/promtail/config.yml:ro
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks: [appsec]
+    depends_on:
+      loki: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O- http://localhost:9080/ready || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
 
   # ---------------------------------------------------------------------------
   # Edge

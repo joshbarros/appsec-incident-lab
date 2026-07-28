@@ -25,3 +25,16 @@ datasources:
         tags: []
       serviceMap:
         datasourceUid: ""
+
+  - name: Loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+    jsonData:
+      httpMethod: GET
+      derivedFields:
+        - name: traceID
+          matcherRegex: '"trace_id":"(\w+)"'
+          url: "$$${__value.raw}"
+          datasourceUid: tempo

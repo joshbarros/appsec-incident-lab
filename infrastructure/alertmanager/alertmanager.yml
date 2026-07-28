@@ -1,0 +1,79 @@
+# Alertmanager configuration — routes Prometheus alerts to receivers.
+# In production this would page PagerDuty/Opsgenie; in the lab we log to
+# a webhook file and echo to console for demonstration.
+
+global:
+  smtp_smarthost: 'localhost:587'
+  smtp_from: 'alertmanager@appsec-lab.local'
+  smtp_auth_username: ''
+  smtp_auth_password: ''
+  smtp_require_tls: false
+
+# The root route — all alerts flow through here first.
+route:
+  receiver: 'default'
+  group_by: ['alertname', 'severity', 'service']
+  group_wait: 10s
+  group_interval: 30s
+  repeat_interval: 4h
+
+  # Child routes — more specific matchers first.
+  routes:
+    # Critical alerts → immediate notification
+    - match:
+        severity: critical
+      receiver: 'critical'
+      group_wait: 5s
+      repeat_interval: 1m
+
+    # Warning alerts → batched notification
+    - match:
+        severity: warning
+      receiver: 'warning'
+      group_wait: 30s
+      repeat_interval: 2h
+
+    # AppSec team alerts
+    - match:
+        team: appsec
+      receiver: 'appsec-team'
+
+# Receivers — where alerts are sent.
+receivers:
+  - name: 'default'
+    webhook_configs:
+      - url: 'http://alertmanager-webhook:5001/alerts'
+        send_resolved: true
+        max_alerts: 50
+
+  - name: 'critical'
+    webhook_configs:
+      - url: 'http://alertmanager-webhook:5001/alerts/critical'
+        send_resolved: true
+        max_alerts: 10
+
+  - name: 'warning'
+    webhook_configs:
+      - url: 'http://alertmanager-webhook:5001/alerts/warning'
+        send_resolved: true
+        max_alerts: 50
+
+  - name: 'appsec-team'
+    webhook_configs:
+      - url: 'http://alertmanager-webhook:5001/alerts/appsec'
+        send_resolved: true
+        max_alerts: 50
+
+# Inhibit rules — suppress noisy alerts when a more severe one is firing.
+inhibit_rules:
+  - source_match:
+      severity: 'critical'
+    target_match:
+      severity: 'warning'
+    equal: ['alertname', 'service']
+
+  - source_match:
+      alertname: 'ApiUnavailable'
+    target_match:
+      alertname: 'ApiHighErrorRate'
+    equal: ['service']
