@@ -284,6 +284,156 @@ paths:
               schema:
                 $ref: "#/components/schemas/Problem"
 
+  /api/v1/findings/bulk:
+    post:
+      summary: Bulk create findings
+      description: |
+        Creates up to 100 findings in a single request. Each finding is
+        validated independently. Partial success is not supported — if any
+        item fails, the entire batch is rejected.
+      operationId: bulkCreateFindings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: array
+              maxItems: 100
+              items:
+                $ref: "#/components/schemas/CreateFindingInput"
+      responses:
+        "202":
+          description: All findings accepted
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  created:
+                    type: integer
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/Finding"
+        "400":
+          description: Validation failed or batch too large
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/v1/findings/bulk/status:
+    patch:
+      summary: Bulk update finding status
+      description: |
+        Updates the status of up to 100 findings in a single request.
+        Findings that do not exist or fail optimistic locking are skipped.
+      operationId: bulkUpdateStatus
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ids, status]
+              properties:
+                ids:
+                  type: array
+                  maxItems: 100
+                  items:
+                    type: string
+                    format: uuid
+                status:
+                  type: string
+                  enum:
+                    [open, acknowledged, in_progress, resolved, false_positive]
+      responses:
+        "200":
+          description: Status updated for some or all findings
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  updated:
+                    type: integer
+                  ids:
+                    type: array
+                    items:
+                      type: string
+        "400":
+          description: Invalid request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+        "500":
+          description: Internal server error
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Problem"
+
+  /api/v1/audit-logs:
+    get:
+      summary: List audit logs
+      description: |
+        Returns audit log entries scoped to the authenticated tenant.
+        Supports filtering by action, resource_id, and actor_id.
+      operationId: listAuditLogs
+      parameters:
+        - name: action
+          in: query
+          schema:
+            type: string
+            enum:
+              [
+                create_finding,
+                bulk_create_finding,
+                update_status,
+                bulk_update_status,
+              ]
+        - name: resource_id
+          in: query
+          schema:
+            type: string
+            format: uuid
+        - name: actor_id
+          in: query
+          schema:
+            type: string
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 20
+            maximum: 200
+        - name: skip
+          in: query
+          schema:
+            type: integer
+            default: 0
+      responses:
+        "200":
+          description: List of audit logs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/AuditLog"
+                  count:
+                    type: integer
+
   /api/v1/admin/scenarios/slow-processing:
     post:
       summary: Inject slow processing scenario
@@ -528,3 +678,46 @@ components:
             rabbitmq:
               type: string
               enum: [up, down]
+
+    AuditLog:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        tenant_id:
+          type: string
+        action:
+          type: string
+          enum:
+            [
+              create_finding,
+              bulk_create_finding,
+              update_status,
+              bulk_update_status,
+            ]
+        resource_type:
+          type: string
+        resource_id:
+          type: string
+        resource_ids:
+          type: array
+          items:
+            type: string
+        actor_id:
+          type: string
+        actor_type:
+          type: string
+        before:
+          type: object
+        after:
+          type: object
+        correlation_id:
+          type: string
+        ip_address:
+          type: string
+        user_agent:
+          type: string
+        created_at:
+          type: string
+          format: date-time
