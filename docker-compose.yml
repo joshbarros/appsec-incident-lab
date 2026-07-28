@@ -272,3 +272,44 @@ services:
       disable: true
     ports:
       - "${HOST_API_PORT:-8081}:8080"
+
+  enrichment-worker:
+    build:
+      context: ./apps/enrichment-worker
+      dockerfile: Dockerfile
+    image: appsec-incident-lab/enrichment-worker:0.1.0
+    container_name: appsec-enrichment-worker
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 256m
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      ADMIN_HOST: "0.0.0.0"
+      ADMIN_PORT: "8081"
+      MONGO_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongodb:27017/${MONGO_INITDB_DATABASE}?authSource=admin
+      MONGO_DATABASE: ${MONGO_INITDB_DATABASE}
+      RABBIT_URI: amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/
+      RMQ_EXCHANGE: ${RMQ_EXCHANGE}
+      RMQ_QUEUE_MAIN: ${RMQ_QUEUE_MAIN}
+      RMQ_QUEUE_PROCESSED: ${RMQ_QUEUE_PROCESSED}
+      RMQ_QUEUE_DLQ: ${RMQ_QUEUE_DLQ}
+      RMQ_ROUTING_CREATED: ${RMQ_ROUTING_CREATED}
+      RMQ_ROUTING_PROCESSED: ${RMQ_ROUTING_PROCESSED}
+      WORKER_PREFETCH: "8"
+      WORKER_MAX_RETRIES: "3"
+      WORKER_FAILURE_RATE: "0.0"
+      WORKER_PROCESSING_DELAY_MS: "0"
+      WORKER_FORCE_INVALID_SCHEMA: "false"
+      OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT}
+      OTLP_INSECURE: "true"
+    networks: [appsec]
+    depends_on:
+      mongodb: { condition: service_healthy }
+      rabbitmq: { condition: service_healthy }
+      otel-collector: { condition: service_started }
+    healthcheck:
+      # Slim image has curl/uvicorn but no shell-level test helper. Verify externally.
+      disable: true
+    ports:
+      - "${HOST_WORKER_ADMIN_PORT:-8082}:8081"
