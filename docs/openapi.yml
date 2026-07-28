@@ -173,7 +173,8 @@ paths:
           in: query
           schema:
             type: string
-            enum: [received, queued, processing, processed, failed, dead_lettered]
+            enum:
+              [received, queued, processing, processed, failed, dead_lettered]
         - name: scanner
           in: query
           schema:
@@ -253,7 +254,8 @@ paths:
               properties:
                 status:
                   type: string
-                  enum: [open, acknowledged, in_progress, resolved, false_positive]
+                  enum:
+                    [open, acknowledged, in_progress, resolved, false_positive]
                 expected_version:
                   type: integer
                   description: Current processing_version for optimistic locking
