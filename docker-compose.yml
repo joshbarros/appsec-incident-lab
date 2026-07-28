@@ -1,0 +1,42 @@
+# =============================================================================
+# AppSec Incident Lab — root Docker Compose
+# Phase 1: placeholder with networks + shared volumes only.
+# Phase 2: adds the 8 infrastructure services (mongodb, redis, rabbitmq, ...).
+# Phase 3+: adds findings-api, enrichment-worker, dashboard.
+# =============================================================================
+
+name: appsec-incident-lab
+
+# Common defaults applied to every service. Specific services override below.
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "3"
+    tag: "{{.Name}}|{{.ImageName}}"
+
+# Reusable restart policy for local dev only.
+x-restart: &default-restart
+  restart: unless-stopped
+
+networks:
+  appsec:
+    driver: bridge
+    name: appsec-incident-lab_appsec
+
+volumes:
+  mongo_data:
+  redis_data:
+  rabbitmq_data:
+  prometheus_data:
+  grafana_data:
+  tempo_data:
+
+services:
+  # Placeholder so `docker compose config` succeeds before Phase 2.
+  bootstrap:
+    image: alpine:3.20
+    container_name: appsec-bootstrap
+    profiles: ["never"]   # never starts; only present for compose validation
+    command: ["true"]
+    networks: [appsec]

@@ -1,0 +1,50 @@
+# --- OS / editor noise ---
+.DS_Store
+.idea/
+.vscode/
+*.swp
+*~
+
+# --- Secrets (never commit) ---
+.env
+.env.local
+.env.*.local
+**/secrets.yaml
+**/secrets.yml
+
+# --- Go ---
+apps/findings-api/bin/
+apps/findings-api/*.test
+apps/findings-api/coverage.out
+apps/findings-api/*.out
+
+# --- Python ---
+apps/enrichment-worker/.venv/
+apps/enrichment-worker/venv/
+apps/enrichment-worker/.mypy_cache/
+apps/enrichment-worker/.ruff_cache/
+apps/enrichment-worker/.pytest_cache/
+apps/enrichment-worker/**/__pycache__/
+apps/enrichment-worker/**/*.pyc
+apps/enrichment-worker/dist/
+apps/enrichment-worker/build/
+apps/enrichment-worker/*.egg-info/
+
+# --- Node / Next.js ---
+apps/dashboard/node_modules/
+apps/dashboard/.next/
+apps/dashboard/out/
+apps/dashboard/coverage/
+apps/dashboard/.turbo/
+
+# --- Build artifacts ---
+**/dist/
+**/build/
+
+# --- Local infra volumes (when mounted locally, not via compose) ---
+*.log
+logs/
+tmp/
+
+# --- Generated docs ---
+docs/.generated/
