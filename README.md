@@ -47,35 +47,55 @@ After `make up`, open:
 
 ## Architecture
 
-```
-┌─────────────┐     ┌─────────────┐     ┌─────────────────┐
-│   Nginx     │────▶│  Dashboard  │────▶│  findings-api   │
-│   :8088     │     │   :3000     │     │    :8081        │
-└─────────────┘     └─────────────┘     └────────┬────────┘
-                                                  │
-                       ┌──────────────────────────┼──────────┐
-                       │                          │          │
-                  ┌────▼────┐              ┌─────▼─────┐ ┌──▼────┐
-                  │ MongoDB │              │   Redis   │ │Rabbit │
-                  │ :27018  │              │  :6380    │ │:5673  │
-                  └─────────┘              └───────────┘ └──┬────┘
-                                                            │
-                                                  ┌─────────▼─────────┐
-                                                  │ enrichment-worker │
-                                                  │     :8082         │
-                                                  └───────────────────┘
+```mermaid
+flowchart TB
+    subgraph Client["Client"]
+        U[User Browser]
+    end
 
-┌─────────────────────────────────────────────────────────────────────┐
-│                         Observability Stack                         │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌────────┐ │
-│  │Prometheus│  │  Grafana │  │  Tempo   │  │   Loki   │  │Alertmgr│ │
-│  │  :9091   │  │  :3001   │  │  :3200   │  │  :3100   │  │ :9093  │ │
-│  └──────────┘  └──────────┘  └──────────┘  └──────────┘  └────────┘ │
-│  ┌──────────┐  ┌──────────┐                                         │
-│  │ Promtail │  │ OTel Coll│                                         │
-│  │  (agent) │  │  :4318   │                                         │
-│  └──────────┘  └──────────┘                                         │
-└─────────────────────────────────────────────────────────────────────┘
+    subgraph Edge["Edge Layer"]
+        N[Nginx :8088]
+    end
+
+    subgraph App["Application Layer"]
+        D[Dashboard<br/>Next.js :3000]
+        A[findings-api<br/>Go :8081]
+        W[enrichment-worker<br/>Python :8082]
+    end
+
+    subgraph Data["Data Layer"]
+        M[(MongoDB :27018)]
+        R[(Redis :6380)]
+        Q[(RabbitMQ :5673)]
+    end
+
+    subgraph Observability["Observability Stack"]
+        P[Prometheus :9091]
+        G[Grafana :3001]
+        T[Tempo :3200]
+        L[Loki :3100]
+        AL[Alertmanager :9093]
+        OT[OTel Collector :4318]
+        PR[Promtail]
+    end
+
+    U -->|HTTP| N
+    N -->|/| D
+    N -->|/api/*| A
+    A -->|Read/Write| M
+    A -->|Idempotency / Cache| R
+    A -->|Publish| Q
+    Q -->|Consume| W
+    W -->|Write| M
+    A -->|Traces / Metrics| OT
+    W -->|Traces / Metrics| OT
+    OT -->|Traces| T
+    OT -->|Metrics| P
+    PR -->|Logs| L
+    P -->|Alerts| AL
+    P -->|Visualize| G
+    T -->|Visualize| G
+    L -->|Visualize| G
 ```
 
 ## Project Structure
