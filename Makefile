@@ -141,3 +141,63 @@ compose-config: ## Validate docker-compose.yml syntax
 .PHONY: tree
 tree: ## Show the directory tree (depth 3)
 	@find . -maxdepth 3 -type d -not -path './.git*' | sort
+
+# ---------- Chaos engineering ----------
+.PHONY: chaos
+chaos: ## Run chaos engineering experiments
+	@bash scripts/chaos-engineering.sh all
+
+# ---------- Terraform / AWS ----------
+.PHONY: tf-init tf-plan tf-apply tf-destroy
+tf-init: ## Initialize Terraform
+	cd terraform/aws && terraform init
+
+tf-plan: ## Terraform plan (staging)
+	cd terraform/aws && terraform plan -var="environment=staging"
+
+tf-apply: ## Terraform apply (staging)
+	cd terraform/aws && terraform apply -var="environment=staging"
+
+tf-destroy: ## Terraform destroy (staging)
+	cd terraform/aws && terraform destroy -var="environment=staging"
+
+# ---------- Kubernetes ----------
+.PHONY: k8s-apply k8s-delete k8s-logs
+k8s-apply: ## Apply all Kubernetes manifests
+	kubectl apply -f k8s/namespace.yaml
+	kubectl apply -f k8s/configmap.yaml
+	kubectl apply -f k8s/secret.yaml
+	kubectl apply -f k8s/mongodb.yaml
+	kubectl apply -f k8s/redis.yaml
+	kubectl apply -f k8s/rabbitmq.yaml
+	kubectl apply -f k8s/findings-api.yaml
+	kubectl apply -f k8s/enrichment-worker.yaml
+	kubectl apply -f k8s/dashboard.yaml
+	kubectl apply -f k8s/ingress.yaml
+	kubectl apply -f k8s/prometheus.yaml
+	kubectl apply -f k8s/grafana.yaml
+
+k8s-delete: ## Delete all Kubernetes resources
+	kubectl delete -f k8s/ --ignore-not-found=true
+
+k8s-logs: ## Show Kubernetes pod logs for findings-api
+	kubectl logs -l app=findings-api --tail=100
+
+# ---------- Load testing ----------
+.PHONY: load-test
+load-test: ## Run k6 load test
+	cd tests/load && k6 run findings-api-load.js
+
+# ---------- Security ----------
+.PHONY: security-scan
+security-scan: ## Run Trivy security scan on Docker images
+	trivy image appsec-incident-lab-findings-api:latest
+	trivy image appsec-incident-lab-enrichment-worker:latest
+	trivy image appsec-incident-lab-dashboard:latest
+
+# ---------- Interview prep ----------
+.PHONY: interview
+interview: ## Open interview prep docs
+	@echo "See docs/interview-prep.md for system design questions"
+	@echo "See docs/security-guide.md for security deep-dive"
+	@echo "See docs/runbook.md for on-call scenarios"
