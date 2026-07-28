@@ -1,0 +1,9 @@
+# Code owners for the AppSec Incident Lab monorepo.
+# Each service owner is responsible for reviews in their domain.
+
+/apps/findings-api/       @josuebarros1995
+/apps/enrichment-worker/  @josuebarros1995
+/apps/dashboard/          @josuebarros1995
+/infrastructure/          @josuebarros1995
+/scripts/                 @josuebarros1995
+/docs/                    @josuebarros1995
