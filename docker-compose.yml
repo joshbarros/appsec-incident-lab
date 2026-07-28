@@ -224,3 +224,51 @@ services:
       start_period: 10s
     ports:
       - "${HOST_NGINX_PORT:-8088}:80"
+
+  # ---------------------------------------------------------------------------
+  # Application services (Phase 3+)
+  # ---------------------------------------------------------------------------
+  findings-api:
+    build:
+      context: ./apps/findings-api
+      dockerfile: Dockerfile
+    image: appsec-incident-lab/findings-api:0.1.0
+    container_name: appsec-findings-api
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 256m
+    environment:
+      APP_ENV: ${APP_ENV:-local}
+      APP_SERVICE_NAME: findings-api
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      HTTP_ADDR: ":8080"
+      SHUTDOWN_TIMEOUT: "15s"
+      MONGO_URI: mongodb://${MONGO_INITDB_ROOT_USERNAME}:${MONGO_INITDB_ROOT_PASSWORD}@mongodb:27017/${MONGO_INITDB_DATABASE}?authSource=admin
+      MONGO_DATABASE: ${MONGO_INITDB_DATABASE}
+      REDIS_ADDR: "redis:6379"
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+      REDIS_DB: "0"
+      RABBIT_URI: amqp://${RABBITMQ_DEFAULT_USER}:${RABBITMQ_DEFAULT_PASS}@rabbitmq:5672/
+      RMQ_EXCHANGE: ${RMQ_EXCHANGE}
+      RMQ_ROUTING_CREATED: ${RMQ_ROUTING_CREATED}
+      OTEL_EXPORTER_OTLP_ENDPOINT: ${OTEL_EXPORTER_OTLP_ENDPOINT}
+      OTEL_EXPORTER_OTLP_INSECURE: "true"
+      API_KEY: ${DEV_API_KEY}
+      JWT_SECRET: ${JWT_SECRET}
+      JWT_ISSUER: ${JWT_ISSUER}
+      JWT_AUDIENCE: "findings-api"
+      IDEMPOTENCY_TTL: "24h"
+      OUTBOX_POLL_EVERY: "1s"
+      OUTBOX_BATCH_SIZE: "50"
+    networks: [appsec]
+    depends_on:
+      mongodb:    { condition: service_healthy }
+      redis:      { condition: service_healthy }
+      rabbitmq:   { condition: service_healthy }
+      otel-collector: { condition: service_started }
+    healthcheck:
+      # Distroless has no shell. Health is verified externally by the
+      # wait-for-services.sh script which hits /health/live and /health/ready.
+      disable: true
+    ports:
+      - "${HOST_API_PORT:-8081}:8080"
