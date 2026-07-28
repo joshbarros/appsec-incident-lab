@@ -56,6 +56,7 @@ type CreateFindingInput struct {
 type FindingService struct {
 	repo           *repository.FindingRepo
 	outbox         *messaging.OutboxRepo
+	audit          *repository.AuditRepo
 	rdb            *redis.Client
 	validate       *validator.Validate
 	exchange       string
@@ -68,6 +69,7 @@ type FindingService struct {
 func NewFindingService(
 	repo *repository.FindingRepo,
 	outbox *messaging.OutboxRepo,
+	audit *repository.AuditRepo,
 	rdb *redis.Client,
 	exchange, routingCreated string,
 	idemTTL time.Duration,
@@ -76,6 +78,7 @@ func NewFindingService(
 	return &FindingService{
 		repo:           repo,
 		outbox:         outbox,
+		audit:          audit,
 		rdb:            rdb,
 		validate:       validator.New(validator.WithRequiredStructEnabled()),
 		exchange:       exchange,
@@ -219,6 +222,20 @@ func (s *FindingService) CreateFinding(
 		}
 	}
 
+	// Audit log (best effort).
+	if s.audit != nil {
+		_ = s.audit.Insert(ctx, &domain.AuditLog{
+			TenantID:      f.TenantID,
+			Action:        domain.AuditCreateFinding,
+			ResourceType:  "finding",
+			ResourceID:    f.ID,
+			ActorID:       claims.TenantID,
+			ActorType:     "tenant",
+			After:         f,
+			CorrelationID: correlationID,
+		})
+	}
+
 	log.Info("finding created",
 		slog.String("finding_id", f.ID),
 		slog.String("tenant_id", f.TenantID),
@@ -240,7 +257,15 @@ func (s *FindingService) GetFinding(ctx context.Context, tenantID, id string) (*
 }
 
 // UpdateStatus applies a state transition.
-func (s *FindingService) UpdateStatus(ctx context.Context, tenantID, id string, to domain.Status, expectedVersion int) error {
+func (s *FindingService) UpdateStatus(ctx context.Context, tenantID, id string, to domain.Status, expectedVersion int, claims *middleware.Claims, correlationID string) error {
+	f, err := s.repo.FindByID(ctx, tenantID, id)
+	if err != nil {
+		return err
+	}
+	if f == nil {
+		return repository.ErrConflict
+	}
+	before := f.Status
 	if err := s.repo.UpdateStatus(ctx, tenantID, id, to, expectedVersion); err != nil {
 		if errors.Is(err, mongo.ErrNoDocuments) {
 			return repository.ErrConflict
@@ -252,7 +277,102 @@ func (s *FindingService) UpdateStatus(ctx context.Context, tenantID, id string, 
 		slog.String("tenant_id", tenantID),
 		slog.String("new_status", string(to)),
 	)
+	// Audit log (best effort).
+	if s.audit != nil {
+		_ = s.audit.Insert(ctx, &domain.AuditLog{
+			TenantID:      tenantID,
+			Action:        domain.AuditUpdateStatus,
+			ResourceType:  "finding",
+			ResourceID:    id,
+			ActorID:       claims.TenantID,
+			ActorType:     "tenant",
+			Before:        map[string]string{"status": string(before)},
+			After:         map[string]string{"status": string(to)},
+			CorrelationID: correlationID,
+		})
+	}
 	return nil
+}
+
+// BulkCreateFindings creates multiple findings in a single request.
+func (s *FindingService) BulkCreateFindings(ctx context.Context, inputs []CreateFindingInput, claims *middleware.Claims, idempotencyKey, correlationID string) ([]*CreateFindingResult, error) {
+	if claims == nil || claims.TenantID == "" {
+		return nil, ErrUnauthenticated
+	}
+	results := make([]*CreateFindingResult, 0, len(inputs))
+	auditLogs := make([]*domain.AuditLog, 0, len(inputs))
+	for _, input := range inputs {
+		result, err := s.CreateFinding(ctx, input, claims, "", correlationID)
+		if err != nil {
+			// Partial success: return what we have + error details.
+			return results, fmt.Errorf("bulk create failed at item %d: %w", len(results), err)
+		}
+		results = append(results, result)
+		if s.audit != nil {
+			auditLogs = append(auditLogs, &domain.AuditLog{
+				TenantID:      result.Finding.TenantID,
+				Action:        domain.AuditBulkCreateFinding,
+				ResourceType:  "finding",
+				ResourceID:    result.Finding.ID,
+				ActorID:       claims.TenantID,
+				ActorType:     "tenant",
+				After:         result.Finding,
+				CorrelationID: correlationID,
+			})
+		}
+	}
+	if len(auditLogs) > 0 {
+		_ = s.audit.InsertMany(ctx, auditLogs)
+	}
+	return results, nil
+}
+
+// BulkUpdateStatus updates the status of multiple findings.
+func (s *FindingService) BulkUpdateStatus(ctx context.Context, tenantID string, ids []string, to domain.Status, claims *middleware.Claims, correlationID string) ([]string, error) {
+	if claims == nil || claims.TenantID == "" {
+		return nil, ErrUnauthenticated
+	}
+	updated := make([]string, 0, len(ids))
+	auditLogs := make([]*domain.AuditLog, 0, len(ids))
+	for _, id := range ids {
+		f, err := s.repo.FindByID(ctx, tenantID, id)
+		if err != nil {
+			continue
+		}
+		if f == nil {
+			continue
+		}
+		before := f.Status
+		if err := s.repo.UpdateStatus(ctx, tenantID, id, to, f.ProcessingVersion); err != nil {
+			continue
+		}
+		updated = append(updated, id)
+		if s.audit != nil {
+			auditLogs = append(auditLogs, &domain.AuditLog{
+				TenantID:      tenantID,
+				Action:        domain.AuditBulkUpdateStatus,
+				ResourceType:  "finding",
+				ResourceID:    id,
+				ActorID:       claims.TenantID,
+				ActorType:     "tenant",
+				Before:        map[string]string{"status": string(before)},
+				After:         map[string]string{"status": string(to)},
+				CorrelationID: correlationID,
+			})
+		}
+	}
+	if len(auditLogs) > 0 {
+		_ = s.audit.InsertMany(ctx, auditLogs)
+	}
+	return updated, nil
+}
+
+// ListAuditLogs retrieves audit logs for a tenant.
+func (s *FindingService) ListAuditLogs(ctx context.Context, f repository.AuditListFilter) ([]domain.AuditLog, error) {
+	if s.audit == nil {
+		return nil, nil
+	}
+	return s.audit.List(ctx, f)
 }
 
 // ---------- Idempotency cache (Redis) ----------

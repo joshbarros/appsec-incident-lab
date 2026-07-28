@@ -44,8 +44,8 @@ resource "aws_ecs_task_definition" "findings_api" {
   execution_role_arn       = aws_iam_role.ecs_task_execution.arn
 
   container_definitions = jsonencode([{
-    name  = "findings-api"
-    image = "${aws_ecr_repository.findings_api.repository_url}:latest"
+    name      = "findings-api"
+    image     = "${aws_ecr_repository.findings_api.repository_url}:latest"
     essential = true
     portMappings = [{
       containerPort = 8080
@@ -129,8 +129,8 @@ resource "aws_ecs_task_definition" "enrichment_worker" {
   execution_role_arn       = aws_iam_role.ecs_task_execution.arn
 
   container_definitions = jsonencode([{
-    name  = "enrichment-worker"
-    image = "${aws_ecr_repository.enrichment_worker.repository_url}:latest"
+    name      = "enrichment-worker"
+    image     = "${aws_ecr_repository.enrichment_worker.repository_url}:latest"
     essential = true
     portMappings = [{
       containerPort = 8081
@@ -198,8 +198,8 @@ resource "aws_ecs_task_definition" "dashboard" {
   execution_role_arn       = aws_iam_role.ecs_task_execution.arn
 
   container_definitions = jsonencode([{
-    name  = "dashboard"
-    image = "${aws_ecr_repository.dashboard.repository_url}:latest"
+    name      = "dashboard"
+    image     = "${aws_ecr_repository.dashboard.repository_url}:latest"
     essential = true
     portMappings = [{
       containerPort = 3000

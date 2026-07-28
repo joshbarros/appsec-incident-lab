@@ -34,7 +34,7 @@ func TestHashPayload_DeterministicAndTenantAgnostic(t *testing.T) {
 
 func TestCreateFindingInput_Validation(t *testing.T) {
 	// Smoke test: validate.Struct returns errors on invalid input.
-	s := NewFindingService(nil, nil, nil, "", "", 0, nil)
+	s := NewFindingService(nil, nil, nil, nil, "", "", 0, nil)
 	_ = s // prevent unused warning
 	_ = domain.SeverityHigh
 	_ = middleware.Claims{}

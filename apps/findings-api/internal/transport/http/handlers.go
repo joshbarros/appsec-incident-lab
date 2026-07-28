@@ -69,6 +69,9 @@ func (a *API) Router() http.Handler {
 		r.Get("/findings", a.listFindings)
 		r.Get("/findings/{id}", a.getFinding)
 		r.Patch("/findings/{id}/status", a.patchStatus)
+		r.Post("/findings/bulk", a.bulkCreateFindings)
+		r.Patch("/findings/bulk/status", a.bulkUpdateStatus)
+		r.Get("/audit-logs", a.listAuditLogs)
 		r.Post("/admin/scenarios/slow-processing", a.adminScenarioSlowProcessing)
 		r.Post("/admin/scenarios/processing-failure", a.adminScenarioProcessingFailure)
 	})
@@ -236,7 +239,7 @@ func (a *API) patchStatus(w http.ResponseWriter, r *http.Request) {
 		writeProblem(w, http.StatusNotFound, "not found", "finding not found", middleware.CorrelationFromCtx(ctx))
 		return
 	}
-	if err := a.Service.UpdateStatus(ctx, claims.TenantID, id, to, body.ExpectedVersion); err != nil {
+	if err := a.Service.UpdateStatus(ctx, claims.TenantID, id, to, body.ExpectedVersion, claims, middleware.CorrelationFromCtx(ctx)); err != nil {
 		if errors.Is(err, repository.ErrConflict) {
 			writeProblem(w, http.StatusConflict, "version mismatch", "retry with current processing_version", middleware.CorrelationFromCtx(ctx))
 			return
@@ -252,6 +255,97 @@ func (a *API) patchStatus(w http.ResponseWriter, r *http.Request) {
 		slog.String("correlation_id", middleware.CorrelationFromCtx(ctx)),
 	)
 	writeJSON(w, http.StatusOK, map[string]string{"id": id, "status": string(to)})
+}
+
+func (a *API) bulkCreateFindings(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	claims := middleware.ClaimsFrom(ctx)
+	cid := middleware.CorrelationFromCtx(ctx)
+
+	var inputs []service.CreateFindingInput
+	if err := json.NewDecoder(r.Body).Decode(&inputs); err != nil {
+		writeProblem(w, http.StatusBadRequest, "invalid JSON", err.Error(), cid)
+		return
+	}
+	if len(inputs) == 0 {
+		writeProblem(w, http.StatusBadRequest, "empty batch", "provide at least one finding", cid)
+		return
+	}
+	if len(inputs) > 100 {
+		writeProblem(w, http.StatusBadRequest, "batch too large", "max 100 findings per batch", cid)
+		return
+	}
+
+	results, err := a.Service.BulkCreateFindings(ctx, inputs, claims, "", cid)
+	if err != nil {
+		a.Log.Error("bulk create failed", slog.String("error", err.Error()), slog.String("correlation_id", cid))
+		writeProblem(w, http.StatusInternalServerError, "bulk create failed", err.Error(), cid)
+		return
+	}
+	writeJSON(w, http.StatusAccepted, map[string]any{
+		"created": len(results),
+		"items":   results,
+	})
+}
+
+func (a *API) bulkUpdateStatus(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	claims := middleware.ClaimsFrom(ctx)
+	cid := middleware.CorrelationFromCtx(ctx)
+
+	var body struct {
+		IDs    []string `json:"ids"`
+		Status string   `json:"status"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+		writeProblem(w, http.StatusBadRequest, "invalid JSON", err.Error(), cid)
+		return
+	}
+	if len(body.IDs) == 0 {
+		writeProblem(w, http.StatusBadRequest, "empty batch", "provide at least one id", cid)
+		return
+	}
+	if len(body.IDs) > 100 {
+		writeProblem(w, http.StatusBadRequest, "batch too large", "max 100 ids per batch", cid)
+		return
+	}
+
+	to := domain.Status(body.Status)
+	updated, err := a.Service.BulkUpdateStatus(ctx, claims.TenantID, body.IDs, to, claims, cid)
+	if err != nil {
+		writeProblem(w, http.StatusInternalServerError, "bulk update failed", err.Error(), cid)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"updated": len(updated),
+		"ids":     updated,
+	})
+}
+
+func (a *API) listAuditLogs(w http.ResponseWriter, r *http.Request) {
+	ctx := r.Context()
+	claims := middleware.ClaimsFrom(ctx)
+	q := r.URL.Query()
+
+	limit, _ := strconv.Atoi(q.Get("limit"))
+	skip, _ := strconv.Atoi(q.Get("skip"))
+	if limit > 200 {
+		limit = 200
+	}
+
+	out, err := a.Service.ListAuditLogs(ctx, repository.AuditListFilter{
+		TenantID:   claims.TenantID,
+		Action:     q.Get("action"),
+		ResourceID: q.Get("resource_id"),
+		ActorID:    q.Get("actor_id"),
+		Limit:      int64(limit),
+		Skip:       int64(skip),
+	})
+	if err != nil {
+		writeProblem(w, http.StatusInternalServerError, "audit log query failed", err.Error(), middleware.CorrelationFromCtx(ctx))
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"items": out, "count": len(out)})
 }
 
 // ---------- Admin scenarios (Phase 3 stub; expanded Phase 5) ----------

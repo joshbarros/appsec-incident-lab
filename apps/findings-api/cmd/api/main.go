@@ -100,8 +100,14 @@ func run() error {
 		defer func() { _ = rabbit.Close() }()
 	}
 
+	// Audit repository.
+	auditRepo, err := repository.NewAuditRepo(mongoCtx, db)
+	if err != nil {
+		return err
+	}
+
 	// Outbox publisher.
-	svc := service.NewFindingService(findingRepo, outboxRepo, rdb,
+	svc := service.NewFindingService(findingRepo, outboxRepo, auditRepo, rdb,
 		cfg.RabbitExchange, cfg.RabbitRoutingKey, cfg.IdempotencyTTL, log)
 	publisher := messaging.NewPublisher(outboxRepo, rabbit, cfg.OutboxPollEvery, cfg.OutboxBatchSize)
 	publisherCtx, publisherCancel := context.WithCancel(rootCtx)
