@@ -313,3 +313,24 @@ services:
       disable: true
     ports:
       - "${HOST_WORKER_ADMIN_PORT:-8082}:8081"
+
+  dashboard:
+    build:
+      context: ./apps/dashboard
+      dockerfile: Dockerfile
+    image: appsec-incident-lab/dashboard:0.1.0
+    container_name: appsec-dashboard
+    restart: unless-stopped
+    logging: *default-logging
+    mem_limit: 256m
+    environment:
+      NODE_ENV: production
+      API_URL: http://findings-api:8080
+      PORT: "3000"
+    networks: [appsec]
+    depends_on:
+      findings-api: { condition: service_started }
+    ports:
+      - "${HOST_DASHBOARD_PORT:-3000}:3000"
+
+# End of services
